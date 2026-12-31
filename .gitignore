@@ -1,0 +1,24 @@
+# Secrets & local config
+.env
+config/topology.yaml
+
+# Runtime data
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Go build outputs
+/server
+/homelab-netmap
+/bin/
+*.exe
+
+# Frontend
+web/node_modules/
+web/dist/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

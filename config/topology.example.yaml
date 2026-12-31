@@ -1,0 +1,42 @@
+poll_interval_seconds: 5
+
+devices:
+  - id: ont
+    name: "Fibre ONT"
+    type: modem
+    host: "192.168.100.1"
+    position: { x: 80, y: 60 }
+
+  - id: ar1220
+    name: "Huawei AR1220V"
+    type: router
+    driver: huawei_ssh
+    host: "192.168.100.37"
+    snmp_community: "${AR1220_SNMP_COMMUNITY}"
+    position: { x: 80, y: 180 }
+    ports:
+      - { name: "GE0/0/0", label: "GE0 (WAN)", if_index: 1 }
+      - { name: "GE0/0/1", label: "GE1 (LAN)", if_index: 2 }
+
+  - id: switch-2960
+    name: "DAIYAN-SWITCH (2960)"
+    type: switch
+    driver: cisco_telnet
+    host: "192.168.100.2"
+    snmp_community: "${CISCO_SNMP_COMMUNITY}"
+    position: { x: 380, y: 180 }
+    ports:
+      - { name: "Fa0/1", label: "1", if_index: 10001 }
+      - { name: "Fa0/2", label: "2", if_index: 10002 }
+      # Tambahkan port lain sesuai hasil snmpwalk
+
+links:
+  - id: link-ont-ar
+    from: { device: ont, port: "LAN1" }
+    to: { device: ar1220, port: "GE0/0/0" }
+    color: "#3b82f6"
+
+  - id: link-ar-sw
+    from: { device: ar1220, port: "GE0/0/1" }
+    to: { device: switch-2960, port: "Fa0/1" }
+    color: "#10b981"
