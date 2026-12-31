@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"homelab-netmap/internal/config"
@@ -35,7 +38,32 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/topology", s.handleTopology)
 	mux.HandleFunc("GET /api/events", s.handleEvents)
+	mux.Handle("/", spaFileServer(filepath.Join("web", "dist")))
 	return mux
+}
+
+func spaFileServer(distDir string) http.Handler {
+	fs := http.FileServer(http.Dir(distDir))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+			return
+		}
+		if info, err := os.Stat(filepath.Join(distDir, "index.html")); err != nil || info.IsDir() {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+				"error": "frontend not built (missing web/dist/index.html)",
+			})
+			return
+		}
+
+		reqPath := filepath.Clean(strings.TrimPrefix(r.URL.Path, "/"))
+		target := filepath.Join(distDir, reqPath)
+		if info, err := os.Stat(target); err == nil && !info.IsDir() {
+			fs.ServeHTTP(w, r)
+			return
+		}
+		http.ServeFile(w, r, filepath.Join(distDir, "index.html"))
+	})
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {

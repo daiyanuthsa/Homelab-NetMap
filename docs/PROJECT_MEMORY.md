@@ -17,9 +17,9 @@
 ## 2. Current State
 
 - **Last Updated:** 2026-12-31
-- **Current Phase:** Phase 1 backend selesai (`P1-01`–`P1-08`). **Next:** `P1-09`–`P1-13` (React + Vite + Tailwind + SVG `TopologyMap`) atau Phase 2 (`P2-01`–`P2-05`).
-- **Implemented Code:** `go.mod`, `internal/config/config.go` (+ tests), `internal/store/state.go`, `internal/poller/{snmp,icmp,hub}.go` (+ tests), `internal/api/server.go`, `cmd/server/main.go`.
-- **Toolchain Verified:** Go `1.24.5` (`windows/amd64`), `gosnmp v1.47.0`, stdlib `net/http` `ServeMux`.
+- **Current Phase:** **Phase 1 selesai** (`P1-01`–`P1-13`). **Next:** Phase 2 (`P2-01`–`P2-05`: `NetworkDriver`, mutex queue, `huawei_ssh.go`, `cisco_telnet.go`, SQLite `audit_logs`).
+- **Implemented Code:** Backend Go (`config`, `store`, `poller`, `api`, `cmd/server`) + Frontend React/TS/Tailwind v4 (`web/src/`).
+- **Toolchain Verified:** Go `1.24.5` (`gosnmp v1.47.0`, `yaml.v3`) + Node `v24.21.0` (React 19, Vite 6, Tailwind v4).
 
 ---
 

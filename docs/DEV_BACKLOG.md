@@ -1,7 +1,7 @@
 # Development Backlog & Phase Breakdown — Homelab NetMap & Control
 
 > **Source Spec:** [homelab_netmap_control_architecture_spec.md](../homelab_netmap_control_architecture_spec.md)
-> **Status:** Phase 1 backend complete (`P1-01`–`P1-08` done — next: `P1-09`–`P1-13` React SVG map)
+> **Status:** Phase 1 complete (`P1-01`–`P1-13` done — next: Phase 2 control drivers & SQLite audit log)
 > **Target Environment:** Armbian STB (ARM64), single-container Docker deployment (< 30 MB RAM backend)
 
 Legend:
@@ -60,15 +60,15 @@ Legend:
   - *Deps:* P1-07
 
 ### Frontend (`React + TypeScript + Vite + Tailwind CSS`)
-- [ ] **P1-09** `[P0]` Init project di `web/` (Vite + React + TS + Tailwind CSS, dark-mode schematic theme)
-- [ ] **P1-10** `[P0]` Implementasi `web/src/hooks/useLiveMap.ts` — fetch `/api/topology` + subscribe `EventSource('/api/events')` + auto-reconnect
+- [x] **P1-09** `[P0]` Init project di `web/` (Vite 6 + React 19 + TS + Tailwind CSS v4, dark-mode schematic theme)
+- [x] **P1-10** `[P0]` Implementasi `web/src/hooks/useLiveMap.ts` — fetch `/api/topology` + subscribe `EventSource('/api/events')` + auto-reconnect
   - *Deps:* P1-07, P1-09
-- [ ] **P1-11** `[P0]` Implementasi `web/src/components/DeviceRack.tsx` — tampilan rack unit, status LED perangkat, dan indikator tiap port (up/down/admin-down)
+- [x] **P1-11** `[P0]` Implementasi `web/src/components/DeviceRack.tsx` — tampilan rack unit, status LED perangkat, dan indikator tiap port (up/down/admin-down)
   - *Deps:* P1-09
-- [ ] **P1-12** `[P0]` Implementasi `web/src/components/TopologyMap.tsx` — SVG canvas, kabel antar port, dan animasi `stroke-dashoffset` proporsional dengan `in_bps`/`out_bps`
+- [x] **P1-12** `[P0]` Implementasi `web/src/components/TopologyMap.tsx` — SVG canvas, kabel antar port, dan animasi `stroke-dashoffset` proporsional dengan `in_bps`/`out_bps`
   - *Deps:* P1-10, P1-11
   - *Acceptance Criteria:* Kecepatan animasi & visual garis berubah nyata saat trafik naik/turun atau link putus.
-- [ ] **P1-13** `[P1]` Wire `web/src/App.tsx` — top status bar (last update, connection status SSE, device summary) + integrasi `TopologyMap`
+- [x] **P1-13** `[P1]` Wire `web/src/App.tsx` — top status bar (last update, connection status SSE, device summary) + integrasi `TopologyMap`
   - *Deps:* P1-12
 
 **Phase 1 Exit Criteria:**

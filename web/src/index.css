@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@keyframes cable-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.cable-flow {
+  stroke-dasharray: 7 5;
+  animation-name: cable-flow;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.schematic-bg {
+  background-color: #070b14;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.14) 1px, transparent 0);
+  background-size: 24px 24px;
+}
