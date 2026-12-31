@@ -27,7 +27,7 @@
 
 | Device | Model / OS | Default Host (Example) | Protocol | Hard Constraints |
 | :--- | :--- | :--- | :--- | :--- |
-| Core Router | Huawei AR1220V (`V200R003`) | `192.168.100.37` | SSH (22) + SNMPv2c | Firmware lama. SSH wajib allow legacy: `KexAlgorithms=+diffie-hellman-group1-sha1`, `HostKeyAlgorithms=+ssh-rsa`, `Ciphers=+aes128-cbc,3des-cbc`. |
+| Core Router | Huawei AR1220V (`V200R003`) | `192.168.100.37` | SSH (22) + SNMPv2c | Firmware lama. SSH wajib allow legacy: `KexAlgorithms=+diffie-hellman-group1-sha1`, `HostKeyAlgorithms=+ssh-rsa`, `Ciphers=+aes128-cbc,3des-cbc`, `MACs=+hmac-sha1,hmac-md5`. |
 | Core Switch | Cisco Catalyst 2960 (`DAIYAN-SWITCH`) | `192.168.100.2` | Telnet (23) + SNMPv2c | RAM kecil (64 MB). **Max 1 koneksi Telnet aktif pada satu waktu** (wajib per-device mutex/queue). **Dilarang** polling via CLI; gunakan SNMPv2c. |
 | Fibre ONT | Modem | `192.168.100.1` | ICMP / HTTP | Read-only monitoring. |
 | Compute Nodes | 3x Armbian STB (ARM64) | TBD | HTTP Agent / SSH / Ping | Target deployment via Docker Compose. |
@@ -101,3 +101,4 @@
 | 2026-12-31 | Pakai stdlib `net/http` Go 1.24 (`ServeMux`) | Zero dependency tambahan untuk routing; `yaml.v3` + zero-dep `.env` loader. |
 | 2026-12-31 | ICMP via OS `ping` + `ResponseController` untuk SSE | Tidak butuh `CAP_NET_RAW` di container; `WriteTimeout` dimatikan hanya untuk `/api/events`. |
 | 2026-12-31 | Port URL param pakai encoding `%2F` (`Fa0%2F1`, `GE0%2F0%2F1`) | Standar REST; `r.PathValue("port")` unescape otomatis lalu divalidasi whitelist `topology.yaml`. |
+| 2026-12-31 | **VERIFIED AR1220V (`192.168.100.37`) live via `plink`** | `GET /api/devices/ar1220/config` **berhasil mengembalikan running-config asli** dari Huawei AR1220V `V200R003` menggunakan PuTTY `plink` 0.79 (`-pwfile`). |
