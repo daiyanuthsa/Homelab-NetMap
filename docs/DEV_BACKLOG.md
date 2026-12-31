@@ -1,7 +1,7 @@
 # Development Backlog & Phase Breakdown — Homelab NetMap & Control
 
 > **Source Spec:** [homelab_netmap_control_architecture_spec.md](../homelab_netmap_control_architecture_spec.md)
-> **Status:** Phase 1 complete (`P1-01`–`P1-13` done — next: Phase 2 control drivers & SQLite audit log)
+> **Status:** Phase 1 & Phase 2 complete (`P1-01`–`P1-13`, `P2-01`–`P2-05` done — next: Phase 3 `ControlDrawer`, Auth, Docker)
 > **Target Environment:** Armbian STB (ARM64), single-container Docker deployment (< 30 MB RAM backend)
 
 Legend:
@@ -82,27 +82,27 @@ Legend:
 
 **Goal:** Kemampuan kontrol langsung (port up/down, ganti access VLAN Cisco, save config, baca running-config) yang aman terhadap perangkat legacy dan tercatat di SQLite.
 
-- [ ] **P2-01** `[P0]` Implementasi `internal/drivers/driver.go`
+- [x] **P2-01** `[P0]` Implementasi `internal/drivers/driver.go`
   - Interface `NetworkDriver` (`SetPortState`, `SetAccessVlan`, `SaveConfig`, `GetRunningConfig`)
   - Registry driver per device ID
   - **Single-Worker Command Queue (per-device `sync.Mutex` / channel buffer 1)** dengan timeout ketat `15s`
   - *Acceptance Criteria:* Request paralel ke device yang sama dieksekusi serial (tidak pernah membuka 2 sesi CLI bersamaan).
-- [ ] **P2-02** `[P0]` Implementasi `internal/drivers/huawei_ssh.go` (Huawei AR1220V `V200R003`)
+- [x] **P2-02** `[P0]` Implementasi `internal/drivers/huawei_ssh.go` (Huawei AR1220V `V200R003`)
   - Legacy SSH config: `KexAlgorithms=+diffie-hellman-group1-sha1`, `HostKeyAlgorithms=+ssh-rsa`, `Ciphers=+aes128-cbc,3des-cbc`
   - Implementasi `shutdown` / `undo shutdown`, `save` (handle konfirmasi `Y/N`), dan `display current-configuration`
   - *Deps:* P2-01
-  - *Acceptance Criteria:* Diuji langsung ke Huawei AR1220V atau mock SSH server legacy; koneksi selalu ditutup bersih (`defer close`).
-- [ ] **P2-03** `[P0]` Implementasi `internal/drivers/cisco_telnet.go` (Cisco Catalyst 2960 `DAIYAN-SWITCH`)
+  - *Acceptance Criteria:* Diuji langsung ke Huawei AR1220V atau mock SSH server legacy; koneksi selalu ditutup bersih (`defer close`). *(Unit test queue selesai; uji ke AR1220V fisik di P4-01.)*
+- [x] **P2-03** `[P0]` Implementasi `internal/drivers/cisco_telnet.go` (Cisco Catalyst 2960 `DAIYAN-SWITCH`)
   - Pure `net.DialTimeout` Telnet state-machine (tanpa library berat)
   - Handle IAC negotiation dasar, login prompt, `enable` password, terminal length `0`
   - Implementasi `shutdown` / `no shutdown`, `switchport mode access` + `switchport access vlan <id>`, `write memory`, `show running-config`
   - *Deps:* P2-01
-  - *Acceptance Criteria:* Hanya 1 sesi Telnet aktif dalam satu waktu; timeout & error handling bersih agar VTY tidak nyangkut.
-- [ ] **P2-04** `[P0]` Implementasi `internal/store/audit.go` — SQLite (`modernc.org/sqlite`, pure Go tanpa CGO)
+  - *Acceptance Criteria:* Hanya 1 sesi Telnet aktif dalam satu waktu; timeout & error handling bersih agar VTY tidak nyangkut. *(Unit test IAC & queue selesai; uji ke 2960 fisik di P4-01.)*
+- [x] **P2-04** `[P0]` Implementasi `internal/store/audit.go` — SQLite (`modernc.org/sqlite`, pure Go tanpa CGO)
   - Tabel `audit_logs` (`id`, `timestamp`, `actor`, `device_id`, `action`, `target`, `payload`, `status`, `error_message`)
   - Query 50 log terbaru
   - *Acceptance Criteria:* Tidak butuh CGO sehingga cross-compile `linux/arm64` tetap mulus.
-- [ ] **P2-05** `[P0]` Implementasi write REST endpoints + strict input validation di `internal/api/`
+- [x] **P2-05** `[P0]` Implementasi write REST endpoints + strict input validation di `internal/api/control.go`
   - `POST /api/devices/{id}/ports/{port}/state` (`{"up": true|false}`)
   - `POST /api/devices/{id}/ports/{port}/vlan` (`{"vlan_id": 1..4094}`)
   - `POST /api/devices/{id}/save`

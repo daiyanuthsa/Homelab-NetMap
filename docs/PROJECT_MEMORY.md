@@ -17,9 +17,9 @@
 ## 2. Current State
 
 - **Last Updated:** 2026-12-31
-- **Current Phase:** **Phase 1 selesai** (`P1-01`–`P1-13`). **Next:** Phase 2 (`P2-01`–`P2-05`: `NetworkDriver`, mutex queue, `huawei_ssh.go`, `cisco_telnet.go`, SQLite `audit_logs`).
-- **Implemented Code:** Backend Go (`config`, `store`, `poller`, `api`, `cmd/server`) + Frontend React/TS/Tailwind v4 (`web/src/`).
-- **Toolchain Verified:** Go `1.24.5` (`gosnmp v1.47.0`, `yaml.v3`) + Node `v24.21.0` (React 19, Vite 6, Tailwind v4).
+- **Current Phase:** **Phase 1 & Phase 2 selesai** (`P1-01`–`P1-13`, `P2-01`–`P2-05`). **Next:** Phase 3 (`P3-01`–`P3-06`: single-admin Auth, `ControlDrawer.tsx`, Audit Log UI, `//go:embed`, Dockerfile `linux/arm64`, `docker-compose.yml`).
+- **Implemented Code:** Backend Go (`config`, `store` state+SQLite audit, `poller`, `drivers` queue+huawei_ssh+cisco_telnet, `api` read+control+static, `cmd/server`) + Frontend React/TS/Tailwind v4 (`web/src/`).
+- **Toolchain Verified:** Go `1.26.0` (auto-upgraded oleh `x/crypto v0.62.0`; `gosnmp v1.47.0`, `modernc.org/sqlite v1.64.0`, `yaml.v3`) + Node `v24.21.0` (React 19, Vite 6, Tailwind v4).
 
 ---
 
@@ -100,3 +100,4 @@
 | 2026-12-31 | Init workspace, backlog, memory, templates | Berdasarkan spec v1 (`homelab_netmap_control_architecture_spec.md`). |
 | 2026-12-31 | Pakai stdlib `net/http` Go 1.24 (`ServeMux`) | Zero dependency tambahan untuk routing; `yaml.v3` + zero-dep `.env` loader. |
 | 2026-12-31 | ICMP via OS `ping` + `ResponseController` untuk SSE | Tidak butuh `CAP_NET_RAW` di container; `WriteTimeout` dimatikan hanya untuk `/api/events`. |
+| 2026-12-31 | Port URL param pakai encoding `%2F` (`Fa0%2F1`, `GE0%2F0%2F1`) | Standar REST; `r.PathValue("port")` unescape otomatis lalu divalidasi whitelist `topology.yaml`. |

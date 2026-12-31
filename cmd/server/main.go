@@ -13,6 +13,7 @@ import (
 
 	"homelab-netmap/internal/api"
 	"homelab-netmap/internal/config"
+	"homelab-netmap/internal/drivers"
 	"homelab-netmap/internal/poller"
 	"homelab-netmap/internal/store"
 )
@@ -30,6 +31,14 @@ func main() {
 		log.Fatalf("load topology: %v", err)
 	}
 
+	auditStore, err := store.OpenAuditStore(env.SQLitePath)
+	if err != nil {
+		log.Fatalf("open audit store: %v", err)
+	}
+	defer func() { _ = auditStore.Close() }()
+
+	driverMgr := registerDrivers(topo)
+
 	state := store.NewStateStore(topo)
 	if env.MockMode {
 		log.Printf("MOCK_MODE enabled: seeding sample device/port metrics")
@@ -43,18 +52,26 @@ func main() {
 	defer cancelPoll()
 	go bgPoller.Start(pollCtx)
 
-	apiSrv := api.NewServer(topo, state, hub, env.MockMode)
+	apiSrv := api.NewServer(api.ServerDeps{
+		Topo:      topo,
+		State:     state,
+		Hub:       hub,
+		Drivers:   driverMgr,
+		Audit:     auditStore,
+		OnRefresh: bgPoller.TriggerRefresh,
+		MockMode:  env.MockMode,
+	})
 	httpSrv := &http.Server{
 		Addr:              ":" + env.Port,
 		Handler:           apiSrv.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
-		WriteTimeout:      15 * time.Second,
+		WriteTimeout:      20 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 
 	go func() {
-		log.Printf("homelab-netmap listening on http://localhost:%s (topology=%s, devices=%d, mock=%v, poll=%ds)",
-			env.Port, topoPath, len(topo.Devices), env.MockMode, topo.PollIntervalSeconds)
+		log.Printf("homelab-netmap listening on http://localhost:%s (topology=%s, devices=%d, mock=%v, poll=%ds, sqlite=%s)",
+			env.Port, topoPath, len(topo.Devices), env.MockMode, topo.PollIntervalSeconds, env.SQLitePath)
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("http server: %v", err)
 		}
@@ -71,6 +88,30 @@ func main() {
 	if err := httpSrv.Shutdown(ctx); err != nil {
 		log.Printf("graceful shutdown error: %v", err)
 	}
+}
+
+func registerDrivers(topo *config.Topology) *drivers.Manager {
+	mgr := drivers.NewManager(drivers.DefaultCommandTimeout)
+	for _, dev := range topo.Devices {
+		switch dev.Driver {
+		case "huawei_ssh":
+			mgr.Register(dev.ID, drivers.NewHuaweiSSHDriver(drivers.HuaweiSSHConfig{
+				Host:     dev.Host,
+				Port:     22,
+				Username: os.Getenv("AR1220_SSH_USER"),
+				Password: os.Getenv("AR1220_SSH_PASSWORD"),
+			}))
+		case "cisco_telnet":
+			mgr.Register(dev.ID, drivers.NewCiscoTelnetDriver(drivers.CiscoTelnetConfig{
+				Host:           dev.Host,
+				Port:           23,
+				Username:       os.Getenv("CISCO_TELNET_USER"),
+				Password:       os.Getenv("CISCO_TELNET_PASSWORD"),
+				EnablePassword: os.Getenv("CISCO_ENABLE_PASSWORD"),
+			}))
+		}
+	}
+	return mgr
 }
 
 func resolveTopologyPath(configured string) string {

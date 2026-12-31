@@ -10,34 +10,61 @@ import (
 	"time"
 
 	"homelab-netmap/internal/config"
+	"homelab-netmap/internal/drivers"
 	"homelab-netmap/internal/poller"
 	"homelab-netmap/internal/store"
 )
 
-// Server serves the REST API and SSE endpoints.
+// ServerDeps groups dependencies required by the HTTP API server.
+type ServerDeps struct {
+	Topo      *config.Topology
+	State     *store.StateStore
+	Hub       *poller.SSEHub
+	Drivers   *drivers.Manager
+	Audit     *store.AuditStore
+	OnRefresh func()
+	MockMode  bool
+}
+
+// Server serves the REST API, SSE stream, and built React static assets.
 type Server struct {
-	topo     *config.Topology
-	state    *store.StateStore
-	hub      *poller.SSEHub
-	mockMode bool
+	topo      *config.Topology
+	state     *store.StateStore
+	hub       *poller.SSEHub
+	drivers   *drivers.Manager
+	audit     *store.AuditStore
+	onRefresh func()
+	mockMode  bool
 }
 
 // NewServer constructs an API server instance.
-func NewServer(topo *config.Topology, state *store.StateStore, hub *poller.SSEHub, mockMode bool) *Server {
+func NewServer(deps ServerDeps) *Server {
 	return &Server{
-		topo:     topo,
-		state:    state,
-		hub:      hub,
-		mockMode: mockMode,
+		topo:      deps.Topo,
+		state:     deps.State,
+		hub:       deps.Hub,
+		drivers:   deps.Drivers,
+		audit:     deps.Audit,
+		onRefresh: deps.OnRefresh,
+		mockMode:  deps.MockMode,
 	}
 }
 
 // Handler returns the configured HTTP mux.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	// Read path
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/topology", s.handleTopology)
 	mux.HandleFunc("GET /api/events", s.handleEvents)
+
+	// Control path (Phase 2)
+	mux.HandleFunc("POST /api/devices/{id}/ports/{port}/state", s.handleSetPortState)
+	mux.HandleFunc("POST /api/devices/{id}/ports/{port}/vlan", s.handleSetPortVlan)
+	mux.HandleFunc("POST /api/devices/{id}/save", s.handleSaveConfig)
+	mux.HandleFunc("GET /api/devices/{id}/config", s.handleGetConfig)
+	mux.HandleFunc("GET /api/logs", s.handleGetLogs)
+
 	mux.Handle("/", spaFileServer(filepath.Join("web", "dist")))
 	return mux
 }
