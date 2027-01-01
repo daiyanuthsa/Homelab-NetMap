@@ -102,3 +102,4 @@
 | 2026-12-31 | ICMP via OS `ping` + `ResponseController` untuk SSE | Tidak butuh `CAP_NET_RAW` di container; `WriteTimeout` dimatikan hanya untuk `/api/events`. |
 | 2026-12-31 | Port URL param pakai encoding `%2F` (`Fa0%2F1`, `GE0%2F0%2F1`) | Standar REST; `r.PathValue("port")` unescape otomatis lalu divalidasi whitelist `topology.yaml`. |
 | 2026-12-31 | **VERIFIED AR1220V (`192.168.100.37`) live via `plink`** | `GET /api/devices/ar1220/config` **berhasil mengembalikan running-config asli** dari Huawei AR1220V `V200R003` menggunakan PuTTY `plink` 0.79 (`-pwfile`). |
+| 2027-01-01 | Packaging STB & CI Release (`v*` tag) | `Dockerfile` multi-stage (Alpine + `putty` untuk `plink`, `openssh-client`, `iputils`), `docker-compose.yml` (`network_mode: host`, persist `./data/putty`), dan `.github/workflows/release.yml` (GitHub Release `linux/arm64`+`amd64` tar.gz + GHCR multi-arch image). |

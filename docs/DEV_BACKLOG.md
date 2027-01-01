@@ -142,12 +142,12 @@ Legend:
   - *Deps:* P3-01, P3-02
 - [ ] **P3-04** `[P0]` Embed static build `web/dist/` ke binary Go (`//go:embed` atau static handler) + SPA fallback routing
   - *Deps:* P1-13, P3-02
-- [ ] **P3-05** `[P0]` Buat `Dockerfile` multi-stage (Node build `web/` → Go build pure Go `CGO_ENABLED=0` → Alpine minimal)
-  - Support `linux/arm64` (Armbian STB)
+- [x] **P3-05** `[P0]` Buat `Dockerfile` multi-stage (Node build `web/` → Go build pure Go `CGO_ENABLED=0` → Alpine minimal + `putty`/`plink`, `openssh-client`, `iputils`)
+  - Support `linux/arm64` (Armbian STB) & `linux/amd64`
   - *Deps:* P3-04
-- [ ] **P3-06** `[P0]` Buat `docker-compose.yml`
-  - Mount `./config/topology.yaml` (read-only), `./data/` untuk SQLite persistence, `.env` file
-  - Catatan networking: pertimbangkan `network_mode: host` atau `NET_RAW` capability bila ICMP ping dipakai di LAN
+- [x] **P3-06** `[P0]` Buat `docker-compose.yml` + GitHub Actions tag release workflow (`.github/workflows/release.yml`)
+  - Mount `./config/topology.yaml` (read-only), `./data/` (SQLite + putty host key cache), `.env` file
+  - `network_mode: host` agar akses LAN (SNMP/ICMP/SSH/Telnet) langsung mulus
   - *Deps:* P3-05
 
 **Phase 3 Exit Criteria:**

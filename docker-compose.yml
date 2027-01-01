@@ -1,0 +1,16 @@
+services:
+  homelab-netmap:
+    # Image multi-arch (linux/arm64 & linux/amd64) dari GitHub Container Registry.
+    # Untuk build lokal di STB, ganti dengan `build: .`
+    image: ghcr.io/daiyanuthsa/homelab-netmap:latest
+    container_name: homelab-netmap
+    restart: unless-stopped
+    # Host network memudahkan akses LAN (SNMP, ICMP, SSH Huawei, Telnet Cisco)
+    network_mode: host
+    env_file:
+      - .env
+    volumes:
+      - ./config/topology.yaml:/app/config/topology.yaml:ro
+      - ./data:/app/data
+      # Persist host key cache plink agar tidak diminta konfirmasi ulang setelah update
+      - ./data/putty:/root/.putty

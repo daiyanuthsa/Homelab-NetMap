@@ -1,0 +1,14 @@
+.git
+.github
+.env
+config/topology.yaml
+data/
+bin/
+web/node_modules
+web/dist
+*.exe
+*.db
+*.db-wal
+*.db-shm
+docs/
+*.md
