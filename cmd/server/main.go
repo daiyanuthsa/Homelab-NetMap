@@ -20,6 +20,7 @@ import (
 	"homelab-netmap/internal/drivers"
 	"homelab-netmap/internal/poller"
 	"homelab-netmap/internal/store"
+	"homelab-netmap/web"
 )
 
 func main() {
@@ -76,6 +77,11 @@ func main() {
 	defer cancelPoll()
 	go bgPoller.Start(pollCtx)
 
+	webFS, err := web.DistFS()
+	if err != nil {
+		log.Fatalf("load embedded frontend: %v", err)
+	}
+
 	apiSrv := api.NewServer(api.ServerDeps{
 		Topo:      topo,
 		State:     state,
@@ -83,6 +89,7 @@ func main() {
 		Drivers:   driverMgr,
 		Audit:     auditStore,
 		Auth:      auth,
+		WebFS:     webFS,
 		OnRefresh: bgPoller.TriggerRefresh,
 		MockMode:  env.MockMode,
 	})

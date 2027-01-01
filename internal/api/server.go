@@ -3,8 +3,10 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -23,6 +25,7 @@ type ServerDeps struct {
 	Drivers   *drivers.Manager
 	Audit     *store.AuditStore
 	Auth      *Auth
+	WebFS     fs.FS
 	OnRefresh func()
 	MockMode  bool
 }
@@ -35,6 +38,7 @@ type Server struct {
 	drivers   *drivers.Manager
 	audit     *store.AuditStore
 	auth      *Auth
+	webFS     fs.FS
 	onRefresh func()
 	mockMode  bool
 }
@@ -52,6 +56,7 @@ func NewServer(deps ServerDeps) *Server {
 		drivers:   deps.Drivers,
 		audit:     deps.Audit,
 		auth:      auth,
+		webFS:     deps.WebFS,
 		onRefresh: deps.OnRefresh,
 		mockMode:  deps.MockMode,
 	}
@@ -77,8 +82,39 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/devices/{id}/config", s.requireAuth(s.handleGetConfig))
 	mux.HandleFunc("GET /api/logs", s.requireAuth(s.handleGetLogs))
 
-	mux.Handle("/", spaFileServer(filepath.Join("web", "dist")))
+	if s.webFS != nil {
+		mux.Handle("/", spaEmbeddedServer(s.webFS))
+	} else {
+		mux.Handle("/", spaFileServer(filepath.Join("web", "dist")))
+	}
 	return mux
+}
+
+func spaEmbeddedServer(staticFS fs.FS) http.Handler {
+	fileServer := http.FileServer(http.FS(staticFS))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+			return
+		}
+		clean := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+		if clean == "" {
+			clean = "index.html"
+		}
+		if info, err := fs.Stat(staticFS, clean); err == nil && !info.IsDir() {
+			fileServer.ServeHTTP(w, r)
+			return
+		}
+		index, err := fs.ReadFile(staticFS, "index.html")
+		if err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+				"error": "embedded frontend missing index.html",
+			})
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(index)
+	})
 }
 
 func spaFileServer(distDir string) http.Handler {

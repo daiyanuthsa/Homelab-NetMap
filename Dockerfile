@@ -6,13 +6,15 @@ RUN npm ci
 COPY web/ ./
 RUN npm run build
 
-# Stage 2: Build pure-Go static binary (no CGO)
+# Stage 2: Build single pure-Go static binary with embedded frontend (no CGO)
 FROM golang:1.26-alpine AS go-builder
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
+COPY web/embed.go ./web/embed.go
+COPY --from=web-builder /src/web/dist ./web/dist
 ARG TARGETOS=linux
 ARG TARGETARCH=arm64
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /out/homelab-netmap ./cmd/server
@@ -23,7 +25,6 @@ RUN apk add --no-cache ca-certificates tzdata iputils putty openssh-client
 
 WORKDIR /app
 COPY --from=go-builder /out/homelab-netmap /app/homelab-netmap
-COPY --from=web-builder /src/web/dist /app/web/dist
 COPY config/topology.example.yaml /app/config/topology.example.yaml
 
 RUN mkdir -p /app/data

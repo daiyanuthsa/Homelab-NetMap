@@ -1,7 +1,7 @@
 # Development Backlog & Phase Breakdown — Homelab NetMap & Control
 
 > **Source Spec:** [homelab_netmap_control_architecture_spec.md](../homelab_netmap_control_architecture_spec.md)
-> **Status:** Phase 1 & Phase 2 complete (`P1-01`–`P1-13`, `P2-01`–`P2-05` done — next: Phase 3 `ControlDrawer`, Auth, Docker)
+> **Status:** Phase 1, 2 & 3 complete (MVP ready! — next: Phase 4 hardware smoke test & polish)
 > **Target Environment:** Armbian STB (ARM64), single-container Docker deployment (< 30 MB RAM backend)
 
 Legend:
@@ -142,8 +142,9 @@ Legend:
   - Menampilkan 50 riwayat aksi terbaru dari `/api/logs`
   - Otomatis membuka modal login saat menerima `401`
   - *Deps:* P3-01, P3-02
-- [ ] **P3-04** `[P0]` Embed static build `web/dist/` ke binary Go (`//go:embed` atau static handler) + SPA fallback routing
+- [x] **P3-04** `[P0]` Embed static build `web/dist/` ke binary Go (`web/embed.go` `//go:embed all:dist`) + SPA fallback routing
   - *Deps:* P1-13, P3-02
+  - *Acceptance Criteria:* Single binary jalan mandiri dari direktori mana saja tanpa folder `web/dist/` terpisah.
 - [x] **P3-05** `[P0]` Buat `Dockerfile` multi-stage (Node build `web/` → Go build pure Go `CGO_ENABLED=0` → Alpine minimal + `putty`/`plink`, `openssh-client`, `iputils`)
   - Support `linux/arm64` (Armbian STB) & `linux/amd64`
   - *Deps:* P3-04

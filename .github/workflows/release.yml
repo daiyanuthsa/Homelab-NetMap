@@ -53,12 +53,11 @@ jobs:
             GOOS="${target%/*}"
             GOARCH="${target#*/}"
             STAGE="dist/homelab-netmap_${VERSION}_${GOOS}_${GOARCH}"
-            mkdir -p "${STAGE}/web" "${STAGE}/config" "${STAGE}/data"
+            mkdir -p "${STAGE}/config" "${STAGE}/data"
 
             CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" \
               go build -trimpath -ldflags="-s -w" -o "${STAGE}/homelab-netmap" ./cmd/server
 
-            cp -r web/dist "${STAGE}/web/dist"
             cp config/topology.example.yaml "${STAGE}/config/topology.example.yaml"
             cp .env.example "${STAGE}/.env.example"
             cp docker-compose.yml "${STAGE}/docker-compose.yml"
