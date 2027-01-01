@@ -1,42 +1,102 @@
 poll_interval_seconds: 5
 
+# Topologi fisik:
+#   Fibre ONT -> DAIYAN-SWITCH (2960)
+#                  ├── STB 1
+#                  ├── STB 2
+#                  ├── STB 3
+#                  └── Mini Switch -> Huawei AR1220V
+#
+# Sesuaikan IP & if_index dengan hasil:
+#   snmpwalk -v2c -c <community> <ip> 1.3.6.1.2.1.2.2.1.2
+
 devices:
+  # Row 1 — Modem / Uplink
   - id: ont
     name: "Fibre ONT"
     type: modem
     host: "192.168.100.1"
-    position: { x: 80, y: 60 }
+    position: { x: 520, y: 40 }
 
-  - id: ar1220
-    name: "Huawei AR1220V"
-    type: router
-    driver: huawei_ssh
-    host: "192.168.100.37"
-    snmp_community: "${AR1220_SNMP_COMMUNITY}"
-    position: { x: 80, y: 180 }
-    ports:
-      - { name: "GE0/0/0", label: "GE0 (WAN)", if_index: 1 }
-      - { name: "GE0/0/1", label: "GE1 (LAN)", if_index: 2 }
-
+  # Row 2 — Core Switch
   - id: switch-2960
     name: "DAIYAN-SWITCH (2960)"
     type: switch
     driver: cisco_telnet
     host: "192.168.100.2"
     snmp_community: "${CISCO_SNMP_COMMUNITY}"
-    position: { x: 380, y: 180 }
+    position: { x: 520, y: 190 }
     ports:
-      - { name: "Fa0/1", label: "1", if_index: 10001 }
-      - { name: "Fa0/2", label: "2", if_index: 10002 }
-      # Tambahkan port lain sesuai hasil snmpwalk
+      - { name: "Fa0/1", label: "ONT", if_index: 10001 }
+      - { name: "Fa0/2", label: "STB1", if_index: 10002 }
+      - { name: "Fa0/3", label: "STB2", if_index: 10003 }
+      - { name: "Fa0/4", label: "STB3", if_index: 10004 }
+      - { name: "Fa0/5", label: "MiniSW", if_index: 10005 }
+
+  # Row 3 — Compute Nodes & Secondary Switch
+  - id: stb-1
+    name: "Armbian STB 1"
+    type: compute
+    host: "192.168.100.40"
+    position: { x: 40, y: 410 }
+
+  - id: stb-2
+    name: "Armbian STB 2"
+    type: compute
+    host: "192.168.100.41"
+    position: { x: 360, y: 410 }
+
+  - id: stb-3
+    name: "Armbian STB 3"
+    type: compute
+    host: "192.168.100.42"
+    position: { x: 680, y: 410 }
+
+  - id: mini-switch
+    name: "Mini Switch"
+    type: switch
+    host: "192.168.100.3"
+    position: { x: 1000, y: 410 }
+
+  # Row 4 — Downstream Router
+  - id: ar1220
+    name: "Huawei AR1220V"
+    type: router
+    driver: huawei_ssh
+    host: "192.168.100.37"
+    snmp_community: "${AR1220_SNMP_COMMUNITY}"
+    position: { x: 1000, y: 560 }
+    ports:
+      - { name: "GE0/0/0", label: "GE0", if_index: 1 }
+      - { name: "GE0/0/1", label: "GE1", if_index: 2 }
 
 links:
-  - id: link-ont-ar
+  - id: link-ont-sw
     from: { device: ont, port: "LAN1" }
-    to: { device: ar1220, port: "GE0/0/0" }
+    to: { device: switch-2960, port: "Fa0/1" }
     color: "#3b82f6"
 
-  - id: link-ar-sw
-    from: { device: ar1220, port: "GE0/0/1" }
-    to: { device: switch-2960, port: "Fa0/1" }
+  - id: link-sw-stb1
+    from: { device: switch-2960, port: "Fa0/2" }
+    to: { device: stb-1, port: "eth0" }
+    color: "#fbbf24"
+
+  - id: link-sw-stb2
+    from: { device: switch-2960, port: "Fa0/3" }
+    to: { device: stb-2, port: "eth0" }
+    color: "#fbbf24"
+
+  - id: link-sw-stb3
+    from: { device: switch-2960, port: "Fa0/4" }
+    to: { device: stb-3, port: "eth0" }
+    color: "#fbbf24"
+
+  - id: link-sw-mini
+    from: { device: switch-2960, port: "Fa0/5" }
+    to: { device: mini-switch, port: "UPLINK" }
     color: "#10b981"
+
+  - id: link-mini-ar
+    from: { device: mini-switch, port: "LAN1" }
+    to: { device: ar1220, port: "GE0/0/0" }
+    color: "#a78bfa"

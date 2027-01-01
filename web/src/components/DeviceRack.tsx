@@ -72,10 +72,19 @@ interface DeviceRackProps {
   device: DeviceConfig
   state?: DeviceState
   selection: Selection | null
+  editMode?: boolean
   onSelect: (sel: Selection) => void
+  onDragStart?: (deviceId: string, e: React.PointerEvent<SVGGElement>) => void
 }
 
-export function DeviceRack({ device, state, selection, onSelect }: DeviceRackProps) {
+export function DeviceRack({
+  device,
+  state,
+  selection,
+  editMode = false,
+  onSelect,
+  onDragStart,
+}: DeviceRackProps) {
   const { width, height } = getDeviceDimensions(device)
   const ports: PortConfig[] = device.ports ?? []
   const cols = getPortColumns(ports.length)
@@ -90,9 +99,15 @@ export function DeviceRack({ device, state, selection, onSelect }: DeviceRackPro
   return (
     <g
       transform={`translate(${device.position.x}, ${device.position.y})`}
-      className="cursor-pointer select-none"
+      className={editMode ? 'cursor-grab select-none active:cursor-grabbing' : 'cursor-pointer select-none'}
+      onPointerDown={(e) => {
+        if (editMode && onDragStart) {
+          onDragStart(device.id, e)
+        }
+      }}
       onClick={(e) => {
         e.stopPropagation()
+        if (editMode) return
         onSelect({ deviceId: device.id })
       }}
     >
@@ -102,8 +117,9 @@ export function DeviceRack({ device, state, selection, onSelect }: DeviceRackPro
         height={height}
         rx={10}
         fill="#0f172a"
-        stroke={isSelectedDevice ? '#38bdf8' : isUp ? '#334155' : '#7f1d1d'}
-        strokeWidth={isSelectedDevice ? 2 : 1.25}
+        stroke={editMode ? '#38bdf8' : isSelectedDevice ? '#38bdf8' : isUp ? '#334155' : '#7f1d1d'}
+        strokeWidth={editMode || isSelectedDevice ? 1.75 : 1.25}
+        strokeDasharray={editMode ? '5 3' : undefined}
       />
 
       {/* Top accent strip */}
@@ -175,6 +191,7 @@ export function DeviceRack({ device, state, selection, onSelect }: DeviceRackPro
             transform={`translate(${px}, ${py})`}
             onClick={(e) => {
               e.stopPropagation()
+              if (editMode) return
               onSelect({ deviceId: device.id, portName: port.name })
             }}
           >
