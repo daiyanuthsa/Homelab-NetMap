@@ -1,8 +1,17 @@
-import { useMemo, useState } from 'react'
-import { TopologyMap } from './components/TopologyMap'
+import { useEffect, useMemo, useState } from 'react'
+import { AuditLogDrawer } from './components/AuditLogDrawer'
+import { ControlDrawer } from './components/ControlDrawer'
 import type { Selection } from './components/DeviceRack'
+import { LoginModal } from './components/LoginModal'
+import { TopologyMap } from './components/TopologyMap'
 import { useLiveMap } from './hooks/useLiveMap'
 import { formatBps } from './types'
+
+interface AuthState {
+  auth_enabled: boolean
+  authenticated: boolean
+  username?: string
+}
 
 function statusBadge(status: ReturnType<typeof useLiveMap>['status']) {
   switch (status) {
@@ -20,6 +29,23 @@ function statusBadge(status: ReturnType<typeof useLiveMap>['status']) {
 export default function App() {
   const { topology, snapshot, status, error } = useLiveMap()
   const [selection, setSelection] = useState<Selection | null>(null)
+  const [logsOpen, setLogsOpen] = useState(false)
+  const [loginOpen, setLoginOpen] = useState(false)
+  const [auth, setAuth] = useState<AuthState>({
+    auth_enabled: false,
+    authenticated: true,
+  })
+
+  useEffect(() => {
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: AuthState | null) => {
+        if (data) setAuth(data)
+      })
+      .catch(() => {
+        // ignore network error; SSE status reflects backend health
+      })
+  }, [])
 
   const stats = useMemo(() => {
     const total = topology?.devices.length ?? 0
@@ -42,13 +68,36 @@ export default function App() {
     ? topology?.devices.find((d) => d.id === selection.deviceId)
     : undefined
   const selectedDeviceState = selection ? snapshot?.devices[selection.deviceId] : undefined
-  const selectedPortState =
-    selection?.portName ? selectedDeviceState?.ports?.[selection.portName] : undefined
 
   const badge = statusBadge(status)
   const lastUpdated = snapshot?.updated_at
     ? new Date(snapshot.updated_at).toLocaleTimeString()
     : '—'
+
+  function handleSelect(next: Selection | null) {
+    setSelection(next)
+    if (next) {
+      setLogsOpen(false)
+    }
+  }
+
+  function handleToggleLogs() {
+    setLogsOpen((prev) => {
+      const next = !prev
+      if (next) setSelection(null)
+      return next
+    })
+  }
+
+  function handleAuthRequired() {
+    setAuth((prev) => ({ ...prev, auth_enabled: true, authenticated: false }))
+    setLoginOpen(true)
+  }
+
+  async function handleLogout() {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined)
+    setAuth((prev) => ({ ...prev, authenticated: false, username: undefined }))
+  }
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
@@ -63,13 +112,13 @@ export default function App() {
               Homelab NetMap
             </h1>
             <p className="font-mono text-[10px] text-slate-400">
-              Read-Only Live Schematic
+              Live Topology &amp; Control
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-4 text-xs">
-          <div className="hidden items-center gap-4 font-mono text-[11px] text-slate-400 sm:flex">
+        <div className="flex items-center gap-2.5 text-xs">
+          <div className="hidden items-center gap-4 font-mono text-[11px] text-slate-400 md:flex">
             <span>
               NODES{' '}
               <strong className="text-slate-100">
@@ -84,6 +133,39 @@ export default function App() {
               UPDATED <strong className="text-slate-200">{lastUpdated}</strong>
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={handleToggleLogs}
+            className={`rounded-md border px-2.5 py-1 font-mono text-[10px] font-semibold transition ${
+              logsOpen
+                ? 'border-sky-500/50 bg-sky-500/15 text-sky-300'
+                : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            LOGS
+          </button>
+
+          {auth.auth_enabled && (
+            auth.authenticated ? (
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 font-mono text-[10px] font-semibold text-slate-300 hover:bg-slate-800"
+                title={`Signed in as ${auth.username || 'admin'}`}
+              >
+                LOGOUT
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setLoginOpen(true)}
+                className="rounded-md border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-sky-300 hover:bg-sky-500/25"
+              >
+                SIGN IN
+              </button>
+            )
+          )}
 
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold ${badge.ring} ${badge.text}`}
@@ -114,32 +196,39 @@ export default function App() {
             topology={topology}
             snapshot={snapshot}
             selection={selection}
-            onSelect={setSelection}
+            onSelect={handleSelect}
           />
         )}
 
-        {/* Lightweight bottom selection bar (ControlDrawer comes in Phase 3) */}
-        {selectedDevice && (
-          <div className="pointer-events-auto absolute right-4 bottom-4 left-4 mx-auto flex max-w-2xl items-center justify-between gap-4 rounded-xl border border-slate-700/80 bg-slate-900/95 px-4 py-3 shadow-2xl backdrop-blur">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-slate-100">
-                {selectedDevice.name}
-                {selection?.portName ? ` · ${selection.portName}` : ''}
-              </p>
-              <p className="font-mono text-[11px] text-slate-400">
-                {selection?.portName && selectedPortState
-                  ? `ADMIN ${selectedPortState.admin_up ? 'UP' : 'DOWN'} · OPER ${selectedPortState.oper_up ? 'UP' : 'DOWN'} · IN ${formatBps(selectedPortState.in_bps)} · OUT ${formatBps(selectedPortState.out_bps)}${selectedPortState.vlan_id ? ` · VLAN ${selectedPortState.vlan_id}` : ''}`
-                  : `${selectedDevice.host} · ${selectedDeviceState?.up ? `${selectedDeviceState.latency_ms.toFixed(1)} ms` : 'OFFLINE'}${selectedDevice.driver ? ` · driver: ${selectedDevice.driver}` : ''}`}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelection(null)}
-              className="shrink-0 rounded-md border border-slate-700 px-2 py-1 font-mono text-[10px] text-slate-300 hover:bg-slate-800"
-            >
-              CLOSE
-            </button>
-          </div>
+        {/* Interactive Control Drawer */}
+        {selectedDevice && selection && (
+          <ControlDrawer
+            device={selectedDevice}
+            state={selectedDeviceState}
+            selection={selection}
+            onSelect={handleSelect}
+            onAuthRequired={handleAuthRequired}
+            onClose={() => setSelection(null)}
+          />
+        )}
+
+        {/* Audit Logs Drawer */}
+        {logsOpen && (
+          <AuditLogDrawer
+            onAuthRequired={handleAuthRequired}
+            onClose={() => setLogsOpen(false)}
+          />
+        )}
+
+        {/* Admin Login Modal */}
+        {loginOpen && (
+          <LoginModal
+            onSuccess={(username) => {
+              setAuth({ auth_enabled: true, authenticated: true, username })
+              setLoginOpen(false)
+            }}
+            onClose={() => setLoginOpen(false)}
+          />
         )}
       </main>
     </div>

@@ -17,8 +17,8 @@
 ## 2. Current State
 
 - **Last Updated:** 2026-12-31
-- **Current Phase:** **Phase 1 & Phase 2 selesai** (`P1-01`–`P1-13`, `P2-01`–`P2-05`). **Next:** Phase 3 (`P3-01`–`P3-06`: single-admin Auth, `ControlDrawer.tsx`, Audit Log UI, `//go:embed`, Dockerfile `linux/arm64`, `docker-compose.yml`).
-- **Implemented Code:** Backend Go (`config`, `store` state+SQLite audit, `poller`, `drivers` queue+huawei_ssh+cisco_telnet, `api` read+control+static, `cmd/server`) + Frontend React/TS/Tailwind v4 (`web/src/`).
+- **Current Phase:** **Phase 3 MVP selesai** (`P3-01`, `P3-02`, `P3-03`, `P3-05`, `P3-06` done; `P3-04` `//go:embed` opsional). **Next:** Release `v0.2.0` & Phase 4 (`P4-01` smoke test Cisco 2960 asli).
+- **Implemented Code:** Backend Go (`config`, `store` state+SQLite audit, `poller`, `drivers` queue+huawei_ssh/plink+cisco_telnet, `api` auth+read+control+static, `cmd/server`) + Frontend React/TS/Tailwind v4 (`TopologyMap`, `DeviceRack`, `ControlDrawer`, `AuditLogDrawer`, `LoginModal`, `useLiveMap`).
 - **Toolchain Verified:** Go `1.26.0` (auto-upgraded oleh `x/crypto v0.62.0`; `gosnmp v1.47.0`, `modernc.org/sqlite v1.64.0`, `yaml.v3`) + Node `v24.21.0` (React 19, Vite 6, Tailwind v4).
 
 ---
@@ -103,3 +103,4 @@
 | 2026-12-31 | Port URL param pakai encoding `%2F` (`Fa0%2F1`, `GE0%2F0%2F1`) | Standar REST; `r.PathValue("port")` unescape otomatis lalu divalidasi whitelist `topology.yaml`. |
 | 2026-12-31 | **VERIFIED AR1220V (`192.168.100.37`) live via `plink`** | `GET /api/devices/ar1220/config` **berhasil mengembalikan running-config asli** dari Huawei AR1220V `V200R003` menggunakan PuTTY `plink` 0.79 (`-pwfile`). |
 | 2027-01-01 | Packaging STB & CI Release (`v*` tag) | `Dockerfile` multi-stage (Alpine + `putty` untuk `plink`, `openssh-client`, `iputils`), `docker-compose.yml` (`network_mode: host`, persist `./data/putty`), dan `.github/workflows/release.yml` (GitHub Release `linux/arm64`+`amd64` tar.gz + GHCR multi-arch image). |
+| 2027-01-01 | Single-Admin Auth (`P3-01`) via HMAC-signed `HttpOnly` cookie + bcrypt | Stateless (tidak butuh tabel session), actor tercatat di `audit_logs`, dan flag `-hash-password` untuk generate `ADMIN_PASSWORD_HASH`. Auth aktif otomatis begitu `ADMIN_PASSWORD_HASH` diisi di `.env`. |

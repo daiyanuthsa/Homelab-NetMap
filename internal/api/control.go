@@ -54,7 +54,7 @@ func (s *Server) handleSetPortState(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	s.recordAudit(deviceID, "set_port_state", portName, payloadJSON, err)
+	s.recordAudit(actorFromRequest(r), deviceID, "set_port_state", portName, payloadJSON, err)
 	if err != nil {
 		writeDriverError(w, err)
 		return
@@ -105,7 +105,7 @@ func (s *Server) handleSetPortVlan(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	s.recordAudit(deviceID, "set_access_vlan", portName, payloadJSON, err)
+	s.recordAudit(actorFromRequest(r), deviceID, "set_access_vlan", portName, payloadJSON, err)
 	if err != nil {
 		writeDriverError(w, err)
 		return
@@ -136,7 +136,7 @@ func (s *Server) handleSaveConfig(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	s.recordAudit(deviceID, "save_config", deviceID, "", err)
+	s.recordAudit(actorFromRequest(r), deviceID, "save_config", deviceID, "", err)
 	if err != nil {
 		writeDriverError(w, err)
 		return
@@ -166,7 +166,7 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	s.recordAudit(deviceID, "get_running_config", deviceID, "", err)
+	s.recordAudit(actorFromRequest(r), deviceID, "get_running_config", deviceID, "", err)
 	if err != nil {
 		writeDriverError(w, err)
 		return
@@ -190,7 +190,7 @@ func (s *Server) handleGetLogs(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"logs": logs})
 }
 
-func (s *Server) recordAudit(deviceID, action, target, payload string, actionErr error) {
+func (s *Server) recordAudit(actor, deviceID, action, target, payload string, actionErr error) {
 	if s.audit == nil {
 		return
 	}
@@ -202,7 +202,7 @@ func (s *Server) recordAudit(deviceID, action, target, payload string, actionErr
 	}
 	_ = s.audit.Insert(store.AuditEntry{
 		Timestamp:    time.Now().UTC(),
-		Actor:        "admin",
+		Actor:        actor,
 		DeviceID:     deviceID,
 		Action:       action,
 		Target:       target,

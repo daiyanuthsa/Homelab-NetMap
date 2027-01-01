@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -10,6 +12,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 
 	"homelab-netmap/internal/api"
 	"homelab-netmap/internal/config"
@@ -19,6 +23,17 @@ import (
 )
 
 func main() {
+	hashPw := flag.String("hash-password", "", "generate a bcrypt hash for ADMIN_PASSWORD_HASH and exit")
+	flag.Parse()
+	if *hashPw != "" {
+		hash, err := bcrypt.GenerateFromPassword([]byte(*hashPw), bcrypt.DefaultCost)
+		if err != nil {
+			log.Fatalf("bcrypt hash: %v", err)
+		}
+		fmt.Println(string(hash))
+		return
+	}
+
 	if err := config.LoadDotEnv(".env"); err != nil {
 		log.Fatalf("load .env: %v", err)
 	}
@@ -39,6 +54,15 @@ func main() {
 
 	driverMgr := registerDrivers(topo)
 
+	auth := api.NewAuth(api.AuthConfig{
+		Username:     os.Getenv("ADMIN_USERNAME"),
+		PasswordHash: os.Getenv("ADMIN_PASSWORD_HASH"),
+		Secret:       os.Getenv("SESSION_SECRET"),
+	})
+	if !auth.Enabled() {
+		log.Printf("warning: ADMIN_PASSWORD_HASH not set; control auth disabled (LAN-only mode)")
+	}
+
 	state := store.NewStateStore(topo)
 	if env.MockMode {
 		log.Printf("MOCK_MODE enabled: seeding sample device/port metrics")
@@ -58,6 +82,7 @@ func main() {
 		Hub:       hub,
 		Drivers:   driverMgr,
 		Audit:     auditStore,
+		Auth:      auth,
 		OnRefresh: bgPoller.TriggerRefresh,
 		MockMode:  env.MockMode,
 	})
@@ -70,8 +95,8 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("homelab-netmap listening on http://localhost:%s (topology=%s, devices=%d, mock=%v, poll=%ds, sqlite=%s)",
-			env.Port, topoPath, len(topo.Devices), env.MockMode, topo.PollIntervalSeconds, env.SQLitePath)
+		log.Printf("homelab-netmap listening on http://localhost:%s (topology=%s, devices=%d, mock=%v, poll=%ds, auth=%v, sqlite=%s)",
+			env.Port, topoPath, len(topo.Devices), env.MockMode, topo.PollIntervalSeconds, auth.Enabled(), env.SQLitePath)
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("http server: %v", err)
 		}

@@ -22,6 +22,7 @@ type ServerDeps struct {
 	Hub       *poller.SSEHub
 	Drivers   *drivers.Manager
 	Audit     *store.AuditStore
+	Auth      *Auth
 	OnRefresh func()
 	MockMode  bool
 }
@@ -33,18 +34,24 @@ type Server struct {
 	hub       *poller.SSEHub
 	drivers   *drivers.Manager
 	audit     *store.AuditStore
+	auth      *Auth
 	onRefresh func()
 	mockMode  bool
 }
 
 // NewServer constructs an API server instance.
 func NewServer(deps ServerDeps) *Server {
+	auth := deps.Auth
+	if auth == nil {
+		auth = NewAuth(AuthConfig{})
+	}
 	return &Server{
 		topo:      deps.Topo,
 		state:     deps.State,
 		hub:       deps.Hub,
 		drivers:   deps.Drivers,
 		audit:     deps.Audit,
+		auth:      auth,
 		onRefresh: deps.OnRefresh,
 		mockMode:  deps.MockMode,
 	}
@@ -53,17 +60,22 @@ func NewServer(deps ServerDeps) *Server {
 // Handler returns the configured HTTP mux.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	// Auth endpoints
+	mux.HandleFunc("GET /api/auth/me", s.handleAuthMe)
+	mux.HandleFunc("POST /api/auth/login", s.handleAuthLogin)
+	mux.HandleFunc("POST /api/auth/logout", s.handleAuthLogout)
+
 	// Read path
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/topology", s.handleTopology)
 	mux.HandleFunc("GET /api/events", s.handleEvents)
 
-	// Control path (Phase 2)
-	mux.HandleFunc("POST /api/devices/{id}/ports/{port}/state", s.handleSetPortState)
-	mux.HandleFunc("POST /api/devices/{id}/ports/{port}/vlan", s.handleSetPortVlan)
-	mux.HandleFunc("POST /api/devices/{id}/save", s.handleSaveConfig)
-	mux.HandleFunc("GET /api/devices/{id}/config", s.handleGetConfig)
-	mux.HandleFunc("GET /api/logs", s.handleGetLogs)
+	// Control path (protected when ADMIN_PASSWORD_HASH is configured)
+	mux.HandleFunc("POST /api/devices/{id}/ports/{port}/state", s.requireAuth(s.handleSetPortState))
+	mux.HandleFunc("POST /api/devices/{id}/ports/{port}/vlan", s.requireAuth(s.handleSetPortVlan))
+	mux.HandleFunc("POST /api/devices/{id}/save", s.requireAuth(s.handleSaveConfig))
+	mux.HandleFunc("GET /api/devices/{id}/config", s.requireAuth(s.handleGetConfig))
+	mux.HandleFunc("GET /api/logs", s.requireAuth(s.handleGetLogs))
 
 	mux.Handle("/", spaFileServer(filepath.Join("web", "dist")))
 	return mux

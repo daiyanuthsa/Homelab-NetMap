@@ -126,19 +126,21 @@ Legend:
 
 **Goal:** Panel kontrol interaktif di UI, proteksi login single admin, dan 1 container siap deploy di Armbian STB.
 
-- [ ] **P3-01** `[P0]` Implementasi auth middleware & login endpoint di `internal/api/auth.go`
-  - `POST /api/auth/login` (verifikasi `ADMIN_PASSWORD_HASH` bcrypt / secret dari `.env`)
-  - Set session cookie `HttpOnly`, `SameSite=Lax` (atau `Strict`)
-  - Protect semua endpoint write & config (dan opsional read jika diinginkan)
+- [x] **P3-01** `[P0]` Implementasi auth middleware & login endpoint di `internal/api/auth.go`
+  - `POST /api/auth/login` (verifikasi `ADMIN_PASSWORD_HASH` bcrypt dari `.env`)
+  - Set session cookie HMAC-SHA256 `HttpOnly`, `SameSite=Lax`
+  - Protect semua endpoint write, `config`, dan `logs` (bypass otomatis hanya jika `ADMIN_PASSWORD_HASH` kosong di mode dev LAN)
   - `POST /api/auth/logout` & `GET /api/auth/me`
-- [ ] **P3-02** `[P0]` Implementasi `web/src/components/ControlDrawer.tsx`
+  - Flag helper: `go run ./cmd/server -hash-password <pw>` untuk generate bcrypt hash
+- [x] **P3-02** `[P0]` Implementasi `web/src/components/ControlDrawer.tsx`
   - Slide-over panel saat klik device atau port di SVG
-  - Toggle Admin Up/Down port (dengan konfirmasi singkat)
-  - Form ubah Access VLAN (khusus port Cisco yang mendukung)
-  - Tombol Save Config & modal/panel viewer `running-config`
-  - *Deps:* P2-05, P3-01
-- [ ] **P3-03** `[P1]` Implementasi Login Gate & Audit Log drawer/tab di UI (`web/src/components/`)
+  - Toggle Admin Up/Down port (dengan konfirmasi inline)
+  - Form ubah Access VLAN (`1..4094`)
+  - Tombol Save Config & viewer `running-config` (dengan copy)
+  - *Deps:* P2-05
+- [x] **P3-03** `[P1]` Implementasi Login Modal (`LoginModal.tsx`) & Audit Log drawer (`web/src/components/AuditLogDrawer.tsx`) + tombol `LOGS`/`SIGN IN`/`LOGOUT` di top bar
   - Menampilkan 50 riwayat aksi terbaru dari `/api/logs`
+  - Otomatis membuka modal login saat menerima `401`
   - *Deps:* P3-01, P3-02
 - [ ] **P3-04** `[P0]` Embed static build `web/dist/` ke binary Go (`//go:embed` atau static handler) + SPA fallback routing
   - *Deps:* P1-13, P3-02

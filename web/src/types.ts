@@ -68,6 +68,18 @@ export interface TopologyAPIResponse {
 
 export type SSEStatus = 'connecting' | 'live' | 'reconnecting' | 'error'
 
+export interface AuditEntry {
+  id: number
+  timestamp: string
+  actor: string
+  device_id: string
+  action: string
+  target?: string
+  payload?: string
+  status: 'ok' | 'error' | string
+  error_message?: string
+}
+
 export function formatBps(bps: number): string {
   if (!Number.isFinite(bps) || bps <= 0) return '0 bps'
   if (bps >= 1_000_000_000) return `${(bps / 1_000_000_000).toFixed(2)} Gbps`
