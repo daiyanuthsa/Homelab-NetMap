@@ -243,7 +243,6 @@ export function TopologyMap({ topology, snapshot, selection, onSelect }: Topolog
       origY: view.y,
       moved: false,
     }
-    e.currentTarget.setPointerCapture(e.pointerId)
   }
 
   function handleNodeDragStart(deviceId: string, e: React.PointerEvent<SVGGElement>) {
@@ -270,9 +269,11 @@ export function TopologyMap({ topology, snapshot, selection, onSelect }: Topolog
     const dy = e.clientY - drag.startClientY
 
     if (drag.kind === 'pan') {
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+      if (!drag.moved && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
         drag.moved = true
+        e.currentTarget.setPointerCapture(e.pointerId)
       }
+      if (!drag.moved) return
       const rect = containerRef.current?.getBoundingClientRect()
       setView((prev) => {
         const nextX = drag.origX + dx
@@ -300,7 +301,12 @@ export function TopologyMap({ topology, snapshot, selection, onSelect }: Topolog
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId)
     }
-    if (drag?.kind === 'pan' && !drag.moved) {
+    // Only deselect when clicking directly on empty canvas background.
+    if (
+      drag?.kind === 'pan' &&
+      !drag.moved &&
+      (e.target === e.currentTarget || (e.target as Element)?.tagName === 'svg')
+    ) {
       onSelect(null)
     }
   }
