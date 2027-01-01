@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"runtime"
@@ -77,22 +78,58 @@ func (d *HuaweiSSHDriver) runWithPlink(ctx context.Context, plinkBin string, cmd
 
 	cmd := exec.CommandContext(ctx, plinkBin, args...)
 
-	var stdinBuf strings.Builder
-	for _, c := range cmds {
-		stdinBuf.WriteString(c)
-		stdinBuf.WriteByte('\n')
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return "", fmt.Errorf("huawei plink stdin pipe: %w", err)
 	}
-	stdinBuf.WriteString("quit\n")
-	cmd.Stdin = strings.NewReader(stdinBuf.String())
-
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return "", fmt.Errorf("huawei plink stdout pipe: %w", err)
+	}
+	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 
-	err = cmd.Run()
-	out := stdout.String()
+	if err := cmd.Start(); err != nil {
+		return "", fmt.Errorf("huawei plink start: %w", err)
+	}
+
+	var combined strings.Builder
+	// Wait for initial VRP prompt (e.g. "<Huawei>") before sending any command.
+	initial, readErr := readPlinkUntilPrompt(ctx, stdout, stdin)
+	combined.WriteString(initial)
+	if readErr != nil && !errors.Is(readErr, io.EOF) {
+		_ = stdin.Close()
+		_ = cmd.Wait()
+		return combined.String(), fmt.Errorf("huawei plink initial prompt: %w", readErr)
+	}
+
+	for _, c := range cmds {
+		if _, err := io.WriteString(stdin, c+"\n"); err != nil {
+			_ = stdin.Close()
+			_ = cmd.Wait()
+			return combined.String(), fmt.Errorf("huawei plink send %q: %w", c, err)
+		}
+		out, readErr := readPlinkUntilPrompt(ctx, stdout, stdin)
+		combined.WriteString(out)
+		if readErr != nil && !errors.Is(readErr, io.EOF) {
+			_ = stdin.Close()
+			_ = cmd.Wait()
+			return combined.String(), fmt.Errorf("huawei plink wait %q: %w", c, readErr)
+		}
+	}
+
+	_, _ = io.WriteString(stdin, "quit\n")
+	_ = stdin.Close()
+
+	// Drain remaining output before Wait so stdout pipe never blocks plink.
+	if tail, err := io.ReadAll(stdout); err == nil && len(tail) > 0 {
+		combined.Write(tail)
+	}
+
+	waitErr := cmd.Wait()
+	out := combined.String()
 	errText := strings.TrimSpace(stderr.String())
-	if err != nil {
+	if waitErr != nil {
 		if strings.Contains(strings.ToLower(errText), "not cached") {
 			return out, fmt.Errorf("huawei plink host key not cached for %s:%d — run 'plink -ssh -P %d %s@%s' once and press 'y' to trust it",
 				d.cfg.Host, d.cfg.Port, d.cfg.Port, d.cfg.Username, d.cfg.Host)
@@ -102,11 +139,56 @@ func (d *HuaweiSSHDriver) runWithPlink(ctx context.Context, plinkBin string, cmd
 			detail = strings.TrimSpace(out)
 		}
 		if detail != "" {
-			return out, fmt.Errorf("huawei plink %s:%d: %v (%s)", d.cfg.Host, d.cfg.Port, err, detail)
+			return out, fmt.Errorf("huawei plink %s:%d: %v (%s)", d.cfg.Host, d.cfg.Port, waitErr, detail)
 		}
-		return out, fmt.Errorf("huawei plink %s:%d: %w", d.cfg.Host, d.cfg.Port, err)
+		return out, fmt.Errorf("huawei plink %s:%d: %w", d.cfg.Host, d.cfg.Port, waitErr)
 	}
 	return out, nil
+}
+
+func readPlinkUntilPrompt(ctx context.Context, r io.Reader, w io.Writer) (string, error) {
+	var buf bytes.Buffer
+	tmp := make([]byte, 2048)
+	type readResult struct {
+		n   int
+		err error
+	}
+
+	for {
+		resCh := make(chan readResult, 1)
+		go func() {
+			n, err := r.Read(tmp)
+			resCh <- readResult{n: n, err: err}
+		}()
+
+		select {
+		case <-ctx.Done():
+			return buf.String(), ctx.Err()
+		case res := <-resCh:
+			if res.n > 0 {
+				buf.Write(tmp[:res.n])
+				text := buf.String()
+				if strings.Contains(text, "---- More ----") {
+					cleaned := strings.ReplaceAll(text, "---- More ----", "")
+					buf.Reset()
+					buf.WriteString(cleaned)
+					_, _ = io.WriteString(w, " ")
+					continue
+				}
+				trimmed := strings.TrimSpace(text)
+				upper := strings.ToUpper(trimmed)
+				if strings.Contains(upper, "[Y/N]") {
+					return text, nil
+				}
+				if strings.HasSuffix(trimmed, ">") || strings.HasSuffix(trimmed, "]") {
+					return text, nil
+				}
+			}
+			if res.err != nil {
+				return buf.String(), res.err
+			}
+		}
+	}
 }
 
 func (d *HuaweiSSHDriver) runWithOpenSSH(ctx context.Context, cmds []string) (string, error) {

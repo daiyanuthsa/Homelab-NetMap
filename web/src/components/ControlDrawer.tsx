@@ -231,6 +231,13 @@ export function ControlDrawer({
 
       {/* Scrollable body */}
       <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+        {/* Polling diagnostic error (e.g., SNMP timeout/disabled) */}
+        {state?.error && (
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 font-mono text-[10.5px] text-amber-200">
+            <span className="font-semibold uppercase">Poll error:</span> {state.error}
+          </div>
+        )}
+
         {/* Feedback banner */}
         {feedback && (
           <div

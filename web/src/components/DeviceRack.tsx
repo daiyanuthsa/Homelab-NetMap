@@ -1,7 +1,7 @@
 import type { DeviceConfig, DeviceState, PortConfig, PortStatus } from '../types'
 import { formatBps } from '../types'
 
-export const RACK_WIDTH = 240
+export const RACK_WIDTH = 276
 const HEADER_HEIGHT = 56
 const PORT_ROW_HEIGHT = 34
 const PADDING_X = 12
@@ -124,7 +124,7 @@ export function DeviceRack({ device, state, selection, onSelect }: DeviceRackPro
       </text>
 
       {/* Name & host */}
-      <text x={54} y={24} fontSize={12} fontWeight={600} fill="#f1f5f9">
+      <text x={54} y={24} fontSize={11.5} fontWeight={600} fill="#f1f5f9">
         {device.name}
       </text>
       <text
